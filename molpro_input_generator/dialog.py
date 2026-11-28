@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Qt dialog for the Molpro Input Generator plugin.
 
 The layout and flow follow the house style of the existing non-Pro
@@ -8,6 +7,8 @@ The Molpro text itself comes from the pure-Python generator module.
 """
 import json
 import logging
+
+logger = logging.getLogger(__name__)
 import os
 
 from PySide6.QtCore import Qt
@@ -316,8 +317,8 @@ class MolproSetupDialog(QDialog):
                 unpaired = unpaired + 1 if unpaired == 0 else unpaired - 1
             self.mult_spin.setValue(unpaired + 1)
             self.update_preview()
-        except Exception as _e:
-            logging.warning("[molpro_input_generator] silenced: %s", _e)
+        except Exception as _e:  # noqa: BLE001
+            logger.warning("[molpro_input_generator] silenced: %s", _e)
 
     def current_settings(self):
         return MolproSettings(
@@ -388,7 +389,7 @@ class MolproSetupDialog(QDialog):
                 module.submit_file(path, name=name)
             )
         except Exception:
-            logging.warning(
+            logger.warning(
                 "Could not hand the input to Job Manager", exc_info=True
             )
             accepted = False
@@ -442,7 +443,7 @@ class MolproSetupDialog(QDialog):
                 with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
                     self.presets_data = json.load(f)
             except (OSError, TypeError, ValueError) as e:
-                logging.warning("Error loading presets: %s", e)
+                logger.warning("Error loading presets: %s", e)
         self.update_preset_combo()
 
     def update_preset_combo(self):

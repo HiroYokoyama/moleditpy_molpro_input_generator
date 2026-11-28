@@ -9,10 +9,10 @@ import pytest
 pytest.importorskip("PySide6")
 pytest.importorskip("rdkit")
 
-from PySide6.QtWidgets import QApplication  # noqa: E402
-from rdkit import Chem  # noqa: E402
+from PySide6.QtWidgets import QApplication
+from rdkit import Chem
 
-from molpro_input_generator.dialog import MolproSetupDialog  # noqa: E402
+from molpro_input_generator.dialog import MolproSetupDialog
 
 WATER_XYZ = """3
 water

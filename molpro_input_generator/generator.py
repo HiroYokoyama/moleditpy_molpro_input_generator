@@ -5,7 +5,7 @@ see design.md in the repository root for the verified keyword table,
 sources, and the list of excluded (unverified) features.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 # Atomic numbers for the elements a molecular editor commonly produces.
 ATOMIC_NUMBERS = {

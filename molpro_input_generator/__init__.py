@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Plugin entry points and metadata for the Molpro Input Generator plugin.
 
 The plugin-facing conventions follow the existing non-Pro input
@@ -10,8 +9,10 @@ works with the context-based plugin API (see design.md).
 
 import logging
 
+logger = logging.getLogger(__name__)
+
 PLUGIN_NAME = "Molpro Input Generator"
-PLUGIN_VERSION = "0.1.0"
+PLUGIN_VERSION = "0.1.1"
 PLUGIN_SUPPORTED_MOLEDITPY_VERSION = ">=5.0.0, <6.0.0"
 PLUGIN_AUTHOR = "HiroYokoyama"
 PLUGIN_DESCRIPTION = (
@@ -46,8 +47,8 @@ def _open_dialog(context):
     mol = None
     try:
         mol = context.current_molecule
-    except Exception as exc:  # host without a molecule yet
-        logging.warning("Molpro plugin: could not get current molecule: %s", exc)
+    except Exception as exc:  # noqa: BLE001  # host without a molecule yet
+        logger.warning("Molpro plugin: could not get current molecule: %s", exc)
     if mol is None or mol.GetNumAtoms() == 0:
         QMessageBox.warning(mw, PLUGIN_NAME, "No molecule loaded.")
         return
