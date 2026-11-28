@@ -1,6 +1,6 @@
 # Molpro Input Generator
 
-A MoleditPy plugin that writes Molpro input files (`.com`) for the
+A MoleditPy plugin that writes [Molpro](https://www.molpro.net/) input files (`.com`) for the
 molecule currently open in the editor.
 
 The dialog follows the house style of the existing non-Pro input
