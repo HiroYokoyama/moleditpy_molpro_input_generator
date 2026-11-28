@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "molpro_input_generator"
+version = "0.1.0"
+description = "Molpro input generator plugin for MoleditPy"
+readme = "README.md"
+license = { text = "LGPL-3.0-or-later" }
+authors = [{ name = "HiroYokoyama" }]
+requires-python = ">=3.9"
+dependencies = ["PySide6-Essentials"]
+
+[tool.setuptools]
+packages = ["molpro_input_generator"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
