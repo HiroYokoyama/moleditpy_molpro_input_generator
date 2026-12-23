@@ -25,7 +25,7 @@ manual page, not to a test run.
 | Charge / spin | `wf,charge=<q>,spin=<2S>` directive inside the method block | General program structure: "`WF`,[`NELEC=`*nelec*],[`SYM[METRY]=`*irrep*],[`spin=`*spin*],[`CHARGE=`*charge*] … *spin* equals 2×S"; worked example `wf,charge=1,spin=2` in the manual (The SCF program, export_code page) — https://www.molpro.net/manual/doku.php?do=export_xhtml&id=general_program_structure |
 | HF | `{hf}` (block; `; wf,…` appended when charge/spin are non-default) | SCF examples use `{hf … wf,15,3,1}` with curly brackets enclosing the command block — https://www.theochem.ru.nl/molpro/molpro2006.1/doc/quickstart/node11.html ; Quickstart method list: "rhf — closed or open-shell spin-restricted Hartree-Fock" (`hf` invokes the SCF program) — https://www.molpro.net/manual/doku.php?id=quickstart& |
 | DFT | `{ks,<functional>}` closed shell, `{uks,<functional>}` open shell | Density functional program: "`RKS` or `RKS-SCF` calls the spin-restricted Kohn-Sham program. `KS` and `KS-SCF` are aliases for `RKS`. `UKS` … spin-unrestricted" — https://www.molpro.net/manual/doku.php?id=the_density_functional_program& ; example `ks,b3lyp` — https://www.theochem.ru.nl/molpro/molpro2006.1/doc/quickstart/node23.html |
-| Functionals | alias keywords `b3lyp`, `blyp`, `bp86`, `pbe`, `pbe0`, `tpss`, `tpssh`, `m06`, `m06-2x`, `m06-l` (emitted lowercase; Molpro input is case-insensitive) | Density functional program, alias table: B3LYP, BLYP, BP86, PBE, PBE0, TPSS, TPSSH, M06, M06-2X, M06-L rows; example `{df-rks,pbe}` (same URL as DFT) |
+| Functionals | alias keywords `b3lyp` (VWN5), `b3lyp3` (VWN3, the form Gaussian uses), `blyp`, `bp86`, `pbe`, `pbe0`, `tpss`, `tpssh`, `m06`, `m06-2x`, `m06-l` (emitted lowercase; Molpro input is case-insensitive) | Density functional program, alias table: B3LYP, BLYP, BP86, PBE, PBE0, TPSS, TPSSH, M06, M06-2X, M06-L rows; example `{df-rks,pbe}` (same URL as DFT) |
 | MP2 | `{mp2}`, preceded by the HF step | Quickstart method list: "mp2 — second-order Moeller-Plesset perturbation theory"; worked inputs give `hf` then `mp2` — https://www.molpro.net/manual/doku.php?id=quickstart& and https://www.theochem.ru.nl/molpro/molpro2006.1/doc/quickstart/node25.html |
 | CCSD(T) | `{ccsd(t)}`, preceded by the HF step | Quickstart method list: "ccsd(t) — coupled cluster with singles and doubles and perturbative treatment of triples"; basis-set-extrapolation example: `hf` / `ccsd(t)` — https://www.molpro.net/manual/doku.php?id=basis_set_extrapolation& |
 | Optimization | `optg` after the method | Geometry optimization (OPTG): "Automatic geometry optimization is invoked using the `OPTG` command … must be given after the energy calculation" — https://www.molpro.net/manual/doku.php?id=geometry_optimization_optg& |
@@ -88,7 +88,7 @@ and the plugin-facing conventions were aligned:
   quantum-chemistry input generators uniformly use exactly these tags,
   in this order, in `plugins.json`.
 - **Entry point**: house `run(mw)` added as the primary entry — reads
-  `mw.current_mol` (RDKit) and `mw.current_file_path`, warns
+  `mw.current_mol` (RDKit) and `mw.get_current_file_path()`, warns
   "No molecule loaded.", opens the dialog with `dialog.exec()`.
 - **Molecule handling**: the dialog now takes the RDKit mol (house
   signature `(parent, mol, filename)`); charge and multiplicity are
@@ -99,7 +99,9 @@ and the plugin-facing conventions were aligned:
   `QGroupBox` sections "User Presets" / "Calculation Settings"
   (`QFormLayout` with colon labels) / "Molecular State" /
   "Preview"; preview is an **editable** `QTextEdit` with a
-  "Reset/Refresh Preview" button; bottom row is
+  "Reset/Refresh Preview" button; edits made by hand stay, with a note,
+  until that button is used; the non-modal dialog reads the molecule
+  again when it becomes active and before saving; bottom row is
   "Submit to Cluster..." (visible only when Job Manager is installed,
   found via the house `find_job_manager` pattern) and a bold
   "Save Input File...". Saving writes the (possibly edited) preview
