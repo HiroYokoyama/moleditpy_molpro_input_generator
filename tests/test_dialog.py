@@ -215,3 +215,14 @@ def test_preset_keeps_nosym_and_functional(opened, monkeypatch):
     assert "symmetry,nosym" in _text(dialog)
     assert "{ks,b3lyp}" in _text(dialog)
     assert dialog.functional_combo.currentText() == "B3LYP (VWN5)"
+
+
+def test_ghost_atom_is_refused_and_not_counted(app, water_mol):
+    mol = Chem.Mol(water_mol)
+    mol.GetAtomWithIdx(1).SetProp("custom_symbol", "H:")
+    dialog = MolproSetupDialog(None, mol)
+    assert "ghost atom" in dialog.preview_text.toPlainText()
+    assert dialog._generation_error
+    # O and one H have 9 electrons.
+    assert dialog.mult_spin.value() == 2
+    dialog.close()

@@ -44,6 +44,7 @@ from .generator import (
     Atom,
     MolproSettings,
     generate_input,
+    is_ghost_label,
 )
 
 SETTINGS_FILE = os.path.join(
@@ -80,6 +81,15 @@ def find_job_manager(main_window):
     return None
 
 
+def atom_symbol(atom):
+    """Element of an RDKit atom, or its label when it is a ghost atom."""
+    if atom.HasProp("custom_symbol"):
+        label = atom.GetProp("custom_symbol").strip()
+        if is_ghost_label(label):
+            return label
+    return atom.GetSymbol()
+
+
 def atoms_from_rdkit_mol(mol):
     """Convert an RDKit Mol (the host's current molecule) to Atom objects."""
     atoms = []
@@ -88,7 +98,7 @@ def atoms_from_rdkit_mol(mol):
     conformer = mol.GetConformer()
     positions = conformer.GetPositions()
     for atom, (x, y, z) in zip(mol.GetAtoms(), positions):
-        atoms.append(Atom(atom.GetSymbol(), float(x), float(y), float(z)))
+        atoms.append(Atom(atom_symbol(atom), float(x), float(y), float(z)))
     return atoms
 
 
@@ -97,7 +107,7 @@ def _charge_signature(mol):
     if mol is None:
         return None
     return tuple(
-        (a.GetAtomicNum(), a.GetFormalCharge(), a.GetNumRadicalElectrons())
+        (atom_symbol(a), a.GetFormalCharge(), a.GetNumRadicalElectrons())
         for a in mol.GetAtoms()
     )
 
@@ -329,6 +339,8 @@ class MolproSetupDialog(QDialog):
             total_electrons = 0
             unpaired = 0
             for atom in self.mol.GetAtoms():
+                if is_ghost_label(atom_symbol(atom)):
+                    continue  # neither nucleus nor electrons
                 total_electrons += atom.GetAtomicNum()
                 unpaired += atom.GetNumRadicalElectrons()
             total_electrons -= charge

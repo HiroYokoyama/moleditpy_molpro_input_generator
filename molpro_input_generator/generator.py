@@ -172,9 +172,26 @@ def _cas_space(nelec, settings):
     return closed, closed + active_o
 
 
+def is_ghost_label(label):
+    """True for the XYZ Editor's ghost labels: ``H:``, ``H-Bq``, ``Bq``."""
+    label = str(label).strip().upper()
+    return label == "BQ" or label.endswith((":", "-BQ"))
+
+
+def refuse_ghosts(symbols):
+    """Raise ValueError when *symbols* has a ghost atom, which is not written."""
+    ghosts = [str(symbol) for symbol in symbols if is_ghost_label(symbol)]
+    if ghosts:
+        raise ValueError(
+            f"The molecule has {len(ghosts)} ghost atom(s) ({ghosts[0]}), which this "
+            "plugin cannot write. Remove them in the XYZ Editor."
+        )
+
+
 def _validate(atoms, settings):
     if not atoms:
         raise ValueError("No atoms given")
+    refuse_ghosts(atom.symbol for atom in atoms)
     for atom in atoms:
         if atom.symbol not in ATOMIC_NUMBERS:
             raise ValueError(f"Unsupported element: {atom.symbol}")
