@@ -11,4 +11,4 @@ H       0.000000    -0.757200    -0.469200
 }
 basis=cc-pVDZ
 {hf; wf,charge=1,spin=1}
-{ccsd(t)}
+{uccsd(t)}
