@@ -282,3 +282,24 @@ def test_validation_errors():
         generate_input(WATER, MolproSettings(job="scan"))
     with pytest.raises(ValueError):
         generate_input(WATER, MolproSettings(memory_mw=-1))
+
+
+@pytest.mark.parametrize("extra", [
+    {"method": "CASSCF", "cas_active_electrons": 6, "cas_active_orbitals": 5},
+    {"method": "MRCI", "cas_active_electrons": 6, "cas_active_orbitals": 5},
+    {"method": "CCSD", "job": "eom", "eom_states": 3},
+])
+def test_single_irrep_inputs_need_nosym(extra):
+    with pytest.raises(ValueError, match="symmetry,nosym"):
+        generate_input(WATER, MolproSettings(use_nosym=False, **extra))
+    assert "symmetry,nosym" in generate_input(WATER, MolproSettings(**extra))
+
+
+def test_title_cannot_shift_the_atom_lines():
+    text = generate_input(WATER, MolproSettings(title="a; b {c}\n! d"))
+    lines = text.splitlines()
+    assert lines[0] == "***,a b c d"
+    start = lines.index("geometry={")
+    assert lines[start + 1:start + 3] == ["3", "a b c d"]
+    assert lines[start + 3].startswith("O ")
+    assert lines[start + 6] == "}"

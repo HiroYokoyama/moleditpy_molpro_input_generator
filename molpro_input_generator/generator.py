@@ -44,8 +44,10 @@ BASIS_SETS = {
 }
 
 # DFT alias keywords defined in the manual's density functional chapter.
+# "b3lyp" uses VWN5; "b3lyp3" is the VWN3 form that Gaussian calls B3LYP.
 FUNCTIONALS = {
     "B3LYP": "b3lyp",
+    "B3LYP3": "b3lyp3",
     "BLYP": "blyp",
     "BP86": "bp86",
     "PBE": "pbe",
@@ -214,6 +216,12 @@ def _validate(atoms, settings):
         raise ValueError("COSMO epsilon must be >= 0")
     if settings.cosmo_epsilon and settings.method not in COSMO_METHODS:
         raise ValueError("COSMO is only available for HF and DFT")
+    if not settings.use_nosym and (
+            settings.method in ("CASSCF", "MRCI") or settings.job == "eom"):
+        # CLOSED, OCC, WF and EOM are written for irrep 1 only.
+        raise ValueError(
+            "CASSCF, MRCI and EOM-CCSD need \"symmetry,nosym\": the orbitals "
+            "and states are given without their symmetry")
     if settings.method in ("CASSCF", "MRCI"):
         _cas_space(nelec, settings)
     if settings.job == "eom":
@@ -369,6 +377,13 @@ def _job_lines(settings):
     return lines
 
 
+def _clean_title(title):
+    """Title without the characters that end or comment out a Molpro line."""
+    for character in ";{}!":
+        title = title.replace(character, " ")
+    return " ".join(title.split()) or "MoleditPy Molpro input"
+
+
 def generate_input(atoms, settings):
     """Return the Molpro input file text for *atoms* and *settings*.
 
@@ -378,7 +393,7 @@ def generate_input(atoms, settings):
     _validate(atoms, settings)
     nelec = _electron_count(atoms, settings)
     lines = []
-    title = settings.title.strip() or "MoleditPy Molpro input"
+    title = _clean_title(settings.title)
     lines.append(f"***,{title}")
     if settings.memory_mw:
         lines.append(f"memory,{settings.memory_mw},m")

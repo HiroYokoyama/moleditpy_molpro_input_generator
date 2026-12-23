@@ -11,7 +11,7 @@ import logging
 logger = logging.getLogger(__name__)
 import os
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, Qt
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -56,6 +56,10 @@ _JOB_LABELS = {"sp": "Single point", "opt": "Optimization (OPTG)",
                "freq": "Opt + Frequencies", "ts": "Transition State (OPTG)",
                "eom": "EOM-CCSD Excitations"}
 
+# B3LYP is not the same functional in every program.
+_FUNCTIONAL_LABELS = {"B3LYP": "B3LYP (VWN5)",
+                      "B3LYP3": "B3LYP3 (VWN3, as in Gaussian)"}
+
 
 def find_job_manager(main_window):
     """The Job Manager module when it is installed and offers submit_file, else None.
@@ -79,7 +83,7 @@ def find_job_manager(main_window):
 def atoms_from_rdkit_mol(mol):
     """Convert an RDKit Mol (the host's current molecule) to Atom objects."""
     atoms = []
-    if mol is None:
+    if mol is None or mol.GetNumConformers() == 0:
         return atoms
     conformer = mol.GetConformer()
     positions = conformer.GetPositions()
@@ -88,12 +92,25 @@ def atoms_from_rdkit_mol(mol):
     return atoms
 
 
+def _charge_signature(mol):
+    """What the charge and multiplicity of *mol* are derived from."""
+    if mol is None:
+        return None
+    return tuple(
+        (a.GetAtomicNum(), a.GetFormalCharge(), a.GetNumRadicalElectrons())
+        for a in mol.GetAtoms()
+    )
+
+
 class MolproSetupDialog(QDialog):
     saved_path = None  # the last file written by save_file
     _saved_preview = None  # the preview text when it was written
     _quiet_save = False  # skip the "File saved" box when submitting
 
-    def __init__(self, parent=None, mol=None, filename=None):
+    _built_text = None  # the preview text as the generator wrote it
+    _molecule_gone = False
+
+    def __init__(self, parent=None, mol=None, filename=None, get_molecule=None):
         super().__init__(parent)
         self.setWindowTitle(PLUGIN_NAME)
         self.resize(600, 700)
@@ -102,6 +119,8 @@ class MolproSetupDialog(QDialog):
         )
         self.setSizeGripEnabled(True)
         self.mol = mol
+        self._get_molecule = get_molecule
+        self._signature = _charge_signature(mol)
         self.filename = filename
         self.atoms = atoms_from_rdkit_mol(mol)
         self._generation_error = None
@@ -138,7 +157,8 @@ class MolproSetupDialog(QDialog):
         kw_layout.addRow("Method:", self.method_combo)
 
         self.functional_combo = QComboBox()
-        self.functional_combo.addItems(list(FUNCTIONALS))
+        for name in FUNCTIONALS:
+            self.functional_combo.addItem(_FUNCTIONAL_LABELS.get(name, name), name)
         self.functional_combo.currentIndexChanged.connect(self.update_preview)
         kw_layout.addRow("Functional:", self.functional_combo)
 
@@ -254,8 +274,13 @@ class MolproSetupDialog(QDialog):
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
         )
         preview_layout.addWidget(self.preview_text, 1)
+        self.note_label = QLabel()
+        self.note_label.setWordWrap(True)
+        self.note_label.setStyleSheet("color: #b35900;")
+        self.note_label.hide()
+        preview_layout.addWidget(self.note_label)
         btn_refresh = QPushButton("Reset/Refresh Preview")
-        btn_refresh.clicked.connect(self.update_preview)
+        btn_refresh.clicked.connect(self.reset_preview)
         preview_layout.addWidget(btn_refresh)
         preview_group.setLayout(preview_layout)
         layout.addWidget(preview_group, 1)
@@ -279,9 +304,6 @@ class MolproSetupDialog(QDialog):
         btn_layout.addWidget(self.btn_save)
         layout.addLayout(btn_layout)
 
-        self.method_combo.currentIndexChanged.connect(self._sync_functional)
-        self.job_combo.currentIndexChanged.connect(self._sync_functional)
-        self._sync_functional()
         self.setLayout(layout)
         self.update_preview()
 
@@ -321,9 +343,13 @@ class MolproSetupDialog(QDialog):
             logger.warning("[molpro_input_generator] silenced: %s", _e)
 
     def current_settings(self):
+        # A greyed-out box keeps its value for later, but does not count.
+        def active(widget, value):
+            return value if widget.isEnabled() else 0
+
         return MolproSettings(
             method=self.method_combo.currentText(),
-            functional=self.functional_combo.currentText(),
+            functional=self.functional_combo.currentData(),
             basis=self.basis_combo.currentText(),
             job=self.job_combo.currentData(),
             charge=self.charge_spin.value(),
@@ -331,13 +357,14 @@ class MolproSetupDialog(QDialog):
             memory_mw=self.memory_spin.value(),
             title=self.title_edit.text(),
             use_nosym=self.nosym_check.isChecked(),
-            use_df=self.df_check.isChecked(),
-            cosmo_epsilon=self.cosmo_spin.value(),
-            cas_active_electrons=self.cas_e_spin.value(),
-            cas_active_orbitals=self.cas_o_spin.value(),
-            eom_states=self.eom_spin.value(),
+            use_df=bool(active(self.df_check, self.df_check.isChecked())),
+            cosmo_epsilon=active(self.cosmo_spin, self.cosmo_spin.value()),
+            cas_active_electrons=active(self.cas_e_spin, self.cas_e_spin.value()),
+            cas_active_orbitals=active(self.cas_o_spin, self.cas_o_spin.value()),
+            eom_states=active(self.eom_spin, self.eom_spin.value()),
             optg_maxit=self.maxit_spin.value(),
-            freq_symm_auto=self.symm_check.isChecked(),
+            freq_symm_auto=bool(
+                active(self.symm_check, self.symm_check.isChecked())),
             print_basis=self.gprint_basis_check.isChecked(),
             print_orbitals=self.gprint_orbitals_check.isChecked(),
             print_civector=self.gprint_civector_check.isChecked(),
@@ -351,18 +378,85 @@ class MolproSetupDialog(QDialog):
     def generate_text(self):
         return self.generate_content()
 
-    def update_preview(self):
-        self._generation_error = None
-        if not self.atoms:
-            self.preview_text.setText(
-                "! No molecule loaded — open a molecule in MoleditPy first."
-            )
+    def follow_molecule(self):
+        """Take over the editor's molecule if it is not the one shown any more.
+
+        Nothing tells the dialog about an edit in the main window, so this
+        runs when the window becomes active, from the menu, on refresh and
+        before saving.
+        """
+        if self._get_molecule is None:
             return
-        try:
-            self.preview_text.setText(self.generate_content())
-        except ValueError as exc:
-            self._generation_error = str(exc)
-            self.preview_text.setText(f"! Invalid input: {exc}")
+        mol = self._get_molecule()
+        atoms = atoms_from_rdkit_mol(mol)
+        gone = not atoms and bool(self.atoms)
+        signature = _charge_signature(mol)
+        unchanged = (atoms, signature) == (self.atoms, self._signature)
+        if gone or unchanged:
+            if gone != self._molecule_gone:
+                self._molecule_gone = gone
+                self.update_preview()
+            return
+        self._molecule_gone = False
+        self.mol, self.atoms = mol, atoms
+        if signature != self._signature:
+            self._signature = signature
+            self.calc_initial_charge_mult()
+        self.update_preview()
+
+    def event(self, event):
+        """Coming back from the main window: show the molecule as it is now."""
+        handled = super().event(event)
+        if (
+            event.type() == QEvent.Type.WindowActivate
+            and self._built_text is not None
+            and self.isVisible()
+        ):
+            self.follow_molecule()
+        return handled
+
+    def reset_preview(self):
+        """Build the preview again, without the edits made by hand."""
+        self._built_text = None
+        self.follow_molecule()
+        self.update_preview()
+
+    def update_preview(self):
+        """Show the input for the settings, but never drop edits made by hand."""
+        self._sync_functional()
+        error = None
+        if not self.atoms:
+            text = "! No molecule loaded — open a molecule in MoleditPy first."
+        else:
+            try:
+                text = self.generate_content()
+            except ValueError as exc:
+                error = str(exc)
+                text = f"! Invalid input: {exc}"
+        notes = []
+        if self._molecule_gone:
+            notes.append(
+                "MoleditPy has no 3D molecule now. The input still has the "
+                "earlier one."
+            )
+        # A message is no input: edits of it are not worth keeping.
+        edited = (
+            self._built_text is not None
+            and not self._built_text.startswith("! ")
+            and self.preview_text.toPlainText() != self._built_text
+        )
+        if not edited:
+            self._generation_error = error
+            self.preview_text.setPlainText(text)
+            self._built_text = self.preview_text.toPlainText()
+        elif text != self._built_text:
+            notes.append(
+                "The preview was edited by hand and is kept: it does not follow "
+                "the changed settings or molecule. Reset/Refresh Preview builds "
+                "it again."
+            )
+        self.note_label.setText("\n".join(notes))
+        self.note_label.setVisible(bool(notes))
 
     def _saved_is_current(self):
         return (
@@ -373,6 +467,7 @@ class MolproSetupDialog(QDialog):
 
     def submit_to_cluster(self):
         """Hand the saved input to Job Manager. Saves first when needed."""
+        self.follow_molecule()
         if not self._saved_is_current():
             self._quiet_save = True
             try:
@@ -404,6 +499,7 @@ class MolproSetupDialog(QDialog):
         self.accept()
 
     def save_file(self):
+        self.follow_molecule()
         if self._generation_error:
             QMessageBox.warning(self, "Invalid Molpro input",
                                 self._generation_error)
@@ -463,7 +559,7 @@ class MolproSetupDialog(QDialog):
         data = self.presets_data[name]
         widgets = (self.method_combo, self.functional_combo,
                    self.basis_combo, self.job_combo, self.memory_spin,
-                   self.df_check, self.cosmo_spin, self.cas_e_spin,
+                   self.nosym_check, self.df_check, self.cosmo_spin, self.cas_e_spin,
                    self.cas_o_spin, self.eom_spin, self.maxit_spin,
                    self.symm_check, self.gprint_basis_check,
                    self.gprint_orbitals_check, self.gprint_civector_check,
@@ -471,13 +567,16 @@ class MolproSetupDialog(QDialog):
         for widget in widgets:
             widget.blockSignals(True)
         self.method_combo.setCurrentText(data.get("method", "HF"))
-        self.functional_combo.setCurrentText(data.get("functional", "B3LYP"))
+        index = self.functional_combo.findData(data.get("functional", "B3LYP"))
+        if index >= 0:
+            self.functional_combo.setCurrentIndex(index)
         self.basis_combo.setCurrentText(data.get("basis", "cc-pVDZ"))
         job = data.get("job", "sp")
         index = self.job_combo.findData(job)
         if index >= 0:
             self.job_combo.setCurrentIndex(index)
         self.memory_spin.setValue(data.get("memory", 0))
+        self.nosym_check.setChecked(data.get("use_nosym", True))
         self.df_check.setChecked(data.get("use_df", False))
         self.cosmo_spin.setValue(data.get("cosmo_epsilon", 0.0))
         self.cas_e_spin.setValue(data.get("cas_active_electrons", 0))
@@ -494,7 +593,6 @@ class MolproSetupDialog(QDialog):
         self.property_check.setChecked(data.get("properties", False))
         for widget in widgets:
             widget.blockSignals(False)
-        self._sync_functional()
         self.update_preview()
 
     def save_preset_dialog(self):
@@ -502,10 +600,11 @@ class MolproSetupDialog(QDialog):
         if ok and name:
             self.presets_data[name] = {
                 "method": self.method_combo.currentText(),
-                "functional": self.functional_combo.currentText(),
+                "functional": self.functional_combo.currentData(),
                 "basis": self.basis_combo.currentText(),
                 "job": self.job_combo.currentData(),
                 "memory": self.memory_spin.value(),
+                "use_nosym": self.nosym_check.isChecked(),
                 "use_df": self.df_check.isChecked(),
                 "cosmo_epsilon": self.cosmo_spin.value(),
                 "cas_active_electrons": self.cas_e_spin.value(),
