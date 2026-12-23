@@ -14,7 +14,9 @@ It opens from the Plugins menu (`run(mw)` entry) or from
 ## Supported (v0.1.0)
 
 - **Methods:** HF, DFT (Kohn-Sham), MP2, CCSD, CCSD(T), MP2-F12,
-  CCSD(T)-F12, CASSCF, MRCI (with a basic active space)
+  CCSD(T)-F12, CASSCF, MRCI (with a basic active space). For open
+  shells (multiplicity > 1) the open-shell commands are written:
+  `uccsd`, `uccsd(t)`, `uccsd(t)-f12`, `df-rmp2-f12`
 - **DFT functionals:** B3LYP, BLYP, BP86, PBE, PBE0, TPSS, TPSSh,
   M06, M06-2X, M06-L
 - **Basis sets:** cc-pVDZ, cc-pVTZ, cc-pVQZ, aug-cc-pVDZ, aug-cc-pVTZ,
@@ -24,8 +26,10 @@ It opens from the Plugins menu (`run(mw)` entry) or from
   STO-3G, 3-21G, 6-31G*, 6-31G**, 6-311++G(D,P)
 - **Jobs:** single point, geometry optimization (`OPTG`), optimization
   + harmonic frequencies (`FREQUENCIES`), transition-state search
-  (`OPTG,ROOT=2,METHOD=QSD`), EOM-CCSD excitations
-- **Options:** density fitting (`DF-` prefix), COSMO solvent
+  (`OPTG,ROOT=2,METHOD=QSD`), EOM-CCSD excitations (closed shells
+  only)
+- **Options:** density fitting (`DF-` prefix; not for open-shell CCSD
+  and CCSD(T)), COSMO solvent
   (HF/DFT), `OPTG` max iterations, `FREQUENCIES,SYMM=AUTO`,
   `GPRINT` output options, Mulliken population analysis (`POP`),
   dipole/quadrupole properties (`PROPERTY`)

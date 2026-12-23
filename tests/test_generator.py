@@ -139,6 +139,54 @@ def test_df_ks_and_df_casscf_tokens():
     assert "{df-casscf; closed,2; occ,7; wf,10,1,0}" in text
 
 
+@pytest.mark.parametrize("multiplicity,charge", [(2, 0), (4, 0), (3, 1)])
+@pytest.mark.parametrize("method,use_df,reference,command", [
+    ("CCSD", False, "hf", "{uccsd}"),
+    ("CCSD(T)", False, "hf", "{uccsd(t)}"),
+    ("CCSD(T)-F12", False, "hf", "{uccsd(t)-f12}"),
+    ("MP2-F12", False, "hf", "{df-rmp2-f12}"),
+    ("MP2", False, "hf", "{mp2}"),  # also takes an open-shell reference
+    ("MP2", True, "df-hf", "{df-rmp2}"),
+])
+def test_open_shell_correlation_commands(
+        method, use_df, reference, command, multiplicity, charge):
+    # The plain commands start Molpro's closed-shell programs.
+    settings = MolproSettings(
+        method=method, use_df=use_df, basis="cc-pVDZ-F12",
+        multiplicity=multiplicity, charge=charge)
+    lines = generate_input(METHYL, settings).splitlines()
+    assert lines[-2:] == [
+        f"{{{reference}; wf,charge={charge},spin={multiplicity - 1}}}",
+        command,
+    ]
+
+
+@pytest.mark.parametrize("method,command", [
+    ("CCSD", "{ccsd}"),
+    ("CCSD(T)", "{ccsd(t)}"),
+    ("CCSD(T)-F12", "{ccsd(t)-f12}"),
+    ("MP2-F12", "{mp2-f12}"),
+])
+def test_closed_shell_ion_keeps_the_closed_shell_commands(method, command):
+    settings = MolproSettings(
+        method=method, basis="cc-pVDZ-F12", charge=1, multiplicity=1)
+    assert generate_input(METHYL, settings).splitlines()[-1] == command
+
+
+@pytest.mark.parametrize("method", ["CCSD", "CCSD(T)"])
+def test_open_shell_ccsd_refuses_density_fitting(method):
+    settings = MolproSettings(method=method, use_df=True, multiplicity=2)
+    with pytest.raises(ValueError, match="open-shell"):
+        generate_input(METHYL, settings)
+
+
+def test_eom_ccsd_refuses_open_shells():
+    settings = MolproSettings(
+        method="CCSD", job="eom", eom_states=3, multiplicity=2)
+    with pytest.raises(ValueError, match="closed shells"):
+        generate_input(METHYL, settings)
+
+
 def test_optg_maxit_and_freq_symm_auto():
     settings = MolproSettings(job="opt", optg_maxit=25)
     assert "optg,maxit=25" in generate_input(WATER, settings)

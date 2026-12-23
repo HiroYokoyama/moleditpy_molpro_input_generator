@@ -68,6 +68,17 @@ JOBS = ("sp", "opt", "freq", "ts", "eom")
 # (CCSD(T)-F12 needs a conventional HF reference) or for MRCI.
 DF_METHODS = ("HF", "DFT", "MP2", "CCSD", "CCSD(T)", "CASSCF")
 F12_METHODS = ("MP2-F12", "CCSD(T)-F12")
+# The plain CCSD and F12 commands start closed-shell programs.  For open
+# shells Molpro has separate commands, which run on the same restricted
+# (RHF) reference.  MP2 needs no other name: "mp2" also accepts an
+# open-shell RHF reference.
+OPEN_SHELL_COMMANDS = {
+    "ccsd": "uccsd",
+    "ccsd(t)": "uccsd(t)",
+    "ccsd(t)-f12": "uccsd(t)-f12",
+    "mp2-f12": "df-rmp2-f12",
+    "df-mp2": "df-rmp2",
+}
 # Orbital basis sets the F12 chapter recommends: the AVnZ sets or the
 # VnZ-F12 sets, for which the DF/RI auxiliary sets are chosen
 # automatically.  Other basis sets are refused for F12 methods.
@@ -189,6 +200,12 @@ def _validate(atoms, settings):
     if settings.use_df and settings.method not in DF_METHODS:
         raise ValueError(
             f"Density fitting is not used for {settings.method}")
+    if (settings.use_df and settings.multiplicity > 1
+            and settings.method in ("CCSD", "CCSD(T)")):
+        # The manual names no density-fitted UCCSD or RCCSD.
+        raise ValueError(
+            f"Density fitting is not available for open-shell "
+            f"{settings.method} (multiplicity > 1)")
     if settings.method in F12_METHODS and settings.basis not in F12_BASIS_SETS:
         raise ValueError(
             f"{settings.method} needs an AVnZ or VnZ-F12 orbital basis "
@@ -202,6 +219,10 @@ def _validate(atoms, settings):
     if settings.job == "eom":
         if settings.method != "CCSD":
             raise ValueError("EOM-CCSD excitations need the CCSD method")
+        if settings.multiplicity > 1:
+            raise ValueError(
+                "EOM-CCSD is only available for closed shells "
+                "(multiplicity 1)")
         if settings.eom_states < 1:
             raise ValueError("Set the number of EOM excited states (>= 1)")
         if settings.use_df:
@@ -263,6 +284,13 @@ def _casscf_block(settings, nelec):
     return _block(command, directives)
 
 
+def _correlation_command(settings, token):
+    """The command for *token* that fits the shell of the reference."""
+    if settings.multiplicity > 1:
+        return OPEN_SHELL_COMMANDS.get(token, token)
+    return token
+
+
 def _method_lines(settings, nelec):
     wf = _wf_directive(settings)
     method = settings.method
@@ -291,6 +319,7 @@ def _method_lines(settings, nelec):
                  "CCSD(T)": "ccsd(t)"}[method]
         if settings.use_df:
             token = "df-" + token
+        token = _correlation_command(settings, token)
         lines = [_hf_line(settings, df=settings.use_df)]
         if settings.job == "eom":
             # EOM is a subcommand of CCSD; "-N.1" requests the first
@@ -304,6 +333,7 @@ def _method_lines(settings, nelec):
     if method in F12_METHODS:
         # F12 methods must use a conventional (non-DF) HF reference.
         token = "mp2-f12" if method == "MP2-F12" else "ccsd(t)-f12"
+        token = _correlation_command(settings, token)
         return [_hf_line(settings), _block(token, [])]
     # CASSCF and MRCI: HF guess first (the manual's simplest CASSCF
     # input), then the CASSCF block with explicit OCC/CLOSED/WF cards
