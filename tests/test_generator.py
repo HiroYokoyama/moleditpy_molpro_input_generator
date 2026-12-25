@@ -303,3 +303,27 @@ def test_title_cannot_shift_the_atom_lines():
     assert lines[start + 1:start + 3] == ["3", "a b c d"]
     assert lines[start + 3].startswith("O ")
     assert lines[start + 6] == "}"
+
+
+@pytest.mark.parametrize("symbol", [
+    "Sc", "Ti", "V", "Cr", "Mn", "Co", "Ni", "Cu", "Ga", "Ge", "As", "Se", "Kr",
+])
+def test_elements_up_to_krypton_are_accepted(symbol):
+    """Regression: only Fe, Zn and Br were known beyond Ca."""
+    from molpro_input_generator.generator import ATOMIC_NUMBERS
+
+    multiplicity = 1 + ATOMIC_NUMBERS[symbol] % 2
+    text = generate_input([Atom(symbol, 0.0, 0.0, 0.0)],
+                          MolproSettings(multiplicity=multiplicity))
+    assert symbol in text
+
+
+def test_atomic_numbers_are_in_order_up_to_krypton():
+    from molpro_input_generator.generator import ATOMIC_NUMBERS
+
+    assert sorted(ATOMIC_NUMBERS.values()) == [*range(1, 37), 53]
+
+
+def test_element_without_an_all_electron_basis_is_refused():
+    with pytest.raises(ValueError, match="Unsupported element"):
+        generate_input([Atom("Pd", 0.0, 0.0, 0.0)], MolproSettings())
