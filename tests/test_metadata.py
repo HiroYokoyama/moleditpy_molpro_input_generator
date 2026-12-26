@@ -21,7 +21,8 @@ def _metadata():
 def test_metadata_values():
     meta = _metadata()
     assert meta["PLUGIN_NAME"] == "Molpro Input Generator"
-    assert meta["PLUGIN_VERSION"] == "0.1.5"
+    assert meta["PLUGIN_VERSION"] == "0.1.6"
+    assert meta["PLUGIN_SUPPORTED_PYTHON_VERSION"] == ">=3.9"
     assert meta["PLUGIN_AUTHOR"] == "HiroYokoyama"
     assert meta["PLUGIN_SUPPORTED_MOLEDITPY_VERSION"] == ">=5.0.0, <6.0.0"
     assert meta["PLUGIN_DESCRIPTION"] == (
@@ -37,6 +38,7 @@ def test_metadata_values():
         "PLUGIN_NAME",
         "PLUGIN_VERSION",
         "PLUGIN_SUPPORTED_MOLEDITPY_VERSION",
+        "PLUGIN_SUPPORTED_PYTHON_VERSION",
         "PLUGIN_AUTHOR",
         "PLUGIN_DESCRIPTION",
         "PLUGIN_TAGS",
