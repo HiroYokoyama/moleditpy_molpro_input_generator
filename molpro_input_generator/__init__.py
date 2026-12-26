@@ -12,8 +12,9 @@ import logging
 logger = logging.getLogger(__name__)
 
 PLUGIN_NAME = "Molpro Input Generator"
-PLUGIN_VERSION = "0.1.5"
+PLUGIN_VERSION = "0.1.6"
 PLUGIN_SUPPORTED_MOLEDITPY_VERSION = ">=5.0.0, <6.0.0"
+PLUGIN_SUPPORTED_PYTHON_VERSION = ">=3.9"
 PLUGIN_AUTHOR = "HiroYokoyama"
 PLUGIN_DESCRIPTION = (
     "Generates input files for Molpro quantum chemistry calculations."

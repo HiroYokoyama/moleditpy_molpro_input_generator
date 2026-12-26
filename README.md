@@ -61,7 +61,7 @@ optg
 ## Requirements
 
 - MoleditPy >= 5.0.0, < 6.0.0
-- Python >= 3.9, < 3.15
+- Python >= 3.9
 - PySide6-Essentials (provided by MoleditPy)
 
 ## Development
