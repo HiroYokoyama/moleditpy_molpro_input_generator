@@ -9,9 +9,9 @@ multiplicity derived automatically from the current molecule, an
 editable preview, user presets, and **Save Input File...** — plus
 **Submit to Cluster...** when the Job Manager plugin is installed.
 It opens from the Plugins menu (`run(mw)` entry) or from
-**Extensions → Export → Molpro Input...** (context entry).
+**File → Export → Molpro Input...**.
 
-## Supported (v0.1.0)
+## Supported
 
 - **Methods:** HF, DFT (Kohn-Sham), MP2, CCSD, CCSD(T), MP2-F12,
   CCSD(T)-F12, CASSCF, MRCI (with a basic active space). For open
