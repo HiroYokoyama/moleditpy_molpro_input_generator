@@ -127,7 +127,7 @@ Deliberate differences kept, with reasons:
   generators only define `run(mw)`.
 - **`PLUGIN_VERSION = "0.1.0"` (semver), not the house calendar
   version** ("2026.11.14"): the version is the GitHub release version
-  of this repository and is checked by `scripts/verify_release.py`.
+  of this repository and is checked by `scripts/release_common.py verify`.
 - **Title field and `symmetry,nosym` checkbox** in the dialog have no
   house counterpart; they map to Molpro-specific generator inputs
   (the `***,title` line and the manual-recommended `nosym`).
